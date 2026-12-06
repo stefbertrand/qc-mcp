@@ -689,14 +689,7 @@ class QuadCortex:
             return {"previous": previous, "current": previous, "changed": False}
 
         msg.param3 = value
-        update = P.message_class("MIDISettings")(
-            action=P.ACTION["UPDATE"], request_id=self.next_request_id())
-        if on_load:
-            group = update.preset_load_messages.messages.add()
-        else:
-            group = update.general_midi_messages.messages.add(source=source)
-        group.msg.extend(slots[start:start + 12])
-        self.send("MIDISettings", update)
+        self._write_preset_midi_group(source, slots[start:start + 12])
 
         verified = self.get_current_preset()
         if (verified is None or verified.name != preset_name
@@ -705,6 +698,16 @@ class QuadCortex:
                 or self.get_setlist_position() != preset_position):
             raise QCError("MIDI write readback differed from the requested state; inspect before retrying")
         return {"previous": previous, "current": {**previous, "param3": value}, "changed": True}
+
+    def _write_preset_midi_group(self, source, messages):
+        update = P.message_class("MIDISettings")(
+            action=P.ACTION["UPDATE"], request_id=self.next_request_id())
+        if source == -1:
+            group = update.preset_load_messages.messages.add()
+        else:
+            group = update.general_midi_messages.messages.add(source=source)
+        group.msg.extend(messages)
+        self.send("MIDISettings", update)
 
     def reconnect(self):
         """Recover a stale connection in place. In bridge mode this reopens the

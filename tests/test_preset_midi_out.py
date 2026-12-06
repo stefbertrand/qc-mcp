@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from qc_mcp import protocol, server
 from qc_mcp.preset import describe_midi_out
+from qc_mcp.preset_overlay import wire_revision
 from qc_mcp.transport import QuadCortex
 
 
@@ -65,7 +66,8 @@ class PresetMidiOutTests(unittest.TestCase):
             position = {"folder_key": "Test", "position": 3}
             conn.return_value.get_setlist_position.return_value = position
             self.assertEqual(server.get_preset_midi_out(),
-                             {**describe_midi_out(bp), "preset_position": position})
+                             {**describe_midi_out(bp), "preset_position": position,
+                              "preset_revision": wire_revision(bp)})
             conn.return_value.get_current_preset.assert_called_once_with()
             conn.return_value.get_current_preset.return_value = None
             self.assertIn("note", server.get_preset_midi_out())

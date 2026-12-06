@@ -650,7 +650,35 @@ def get_preset_midi_out() -> dict:
         return {"note": "no preset returned; device may be mid-load — retry."}
     if qc.get_setlist_position() != position:
         return {"error": "The active preset changed during the MIDI Out read; retry."}
-    return {**describe_midi_out(bp), "preset_position": position}
+    from .preset_overlay import wire_revision
+
+    return {**describe_midi_out(bp), "preset_position": position, "preset_revision": wire_revision(bp)}
+
+
+@mcp.tool()
+def create_preset_midi_out(
+    source: int, slot: int, message: dict, preset_identity: dict, expected_revision: str,
+    confirm: bool = False, plan_hash: str = "", resume: dict | None = None,
+) -> dict:
+    """Preview or create one PC or fixed CC in an explicitly empty MIDI Out slot.
+
+    Use preset_position plus name from get_preset_midi_out as preset_identity,
+    and its preset_revision as expected_revision. Source -1 is preset load,
+    0–7 are footswitches A–H, and slot is zero-based (0–11). PC accepts
+    type, channel and program. CC accepts type, channel, controller and value.
+    Channels are 1–16 and data bytes are 0–127. Apply with confirm=True and
+    the reviewed plan_hash. Resume only verifies existing state without sending.
+    This edits the working preset without saving, recalling or sending test MIDI.
+    """
+    from .preset_midi_create import create_message
+
+    try:
+        return create_message(
+            _conn(), source, slot, message, preset_identity, expected_revision,
+            confirm=confirm, plan_hash=plan_hash, resume=resume,
+        )
+    except (QCError, backend.BridgeError, OSError, TypeError, ValueError, KeyError) as exc:
+        return {"error": str(exc), "saved": False}
 
 
 @mcp.tool()
