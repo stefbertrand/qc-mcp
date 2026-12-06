@@ -207,8 +207,6 @@ starting and stopping the daemon.
 | tool | type | description |
 |------|------|-------------|
 | `get_current_preset` | read | full preset: blocks, positions, routing, params (display units) |
-| `get_preset_midi_out` | read | preset-load, footswitch and expression MIDI Out slots |
-| `set_preset_midi_out_value` | write | edit and verify an existing slot value on Quad Cortex Mini with CorOS 4.1.1 |
 | `get_io_settings` | read | hardware inputs/outputs, headphones, USB |
 | `output_meter` | read | live output meters + limiter flags (IOMeter telemetry) |
 | `audio_devices` | read | CoreAudio devices, flagging the Quad Cortex |
@@ -231,6 +229,12 @@ starting and stopping the daemon.
 | `set_io_port` | **write** | hardware input/output level, impedance, type, ground lift, mute |
 | `get_tempo` | read | preset tempo + external MIDI-clock BPM and out-of-range flag |
 | `set_master_volume`, `save_preset`, `connect`/`disconnect`, `device_info`, `cpu_load` | | |
+| `export_preset_for_edit` | read | export a clean working preset as a faithful Protobuf archive and editable JSON |
+| `apply_preset_json_edit` | preview / **write** | preview a JSON parameter diff offline, then apply confirmed edits to the active working preset with full readback |
+| `get_preset_midi_out` | read | preset-load, footswitch and expression MIDI Out slots, plus the full preset revision |
+| `create_preset_midi_out` | preview / **write** | add a PC or fixed CC to an empty preset-load or A–H slot |
+| `set_preset_midi_out_value` | write | edit and verify an existing slot value on Quad Cortex Mini with CorOS 4.1.1 |
+| `delete_preset_midi_out` | preview / **write** | remove one supported PC or fixed CC from a preset-load or A–H slot |
 
 For Parametric-8 band gain, `display_value=9` with `device_hash=4000` sends
 the same wire value (`0.875`) as `display_value=0.875` with `device_hash=0`.
@@ -240,12 +244,26 @@ both writes read back as +9 dB. A wire Q value of `0.25` reads back as `1.082`.
 The Python API (`qc_mcp.transport.QuadCortex`, `qc_mcp.preset.PresetBuilder`) exposes
 lower‑level building blocks (splitters, per‑lane params, routing, etc.).
 
+### Preset archives and JSON edits
+
+Export with `export_preset_for_edit`, then pass the edited document to
+`apply_preset_json_edit` for an offline preview. Applying requires the
+reviewed plan hash and explicit permission to edit the working preset.
+See the [device editing guide](docs/PRESET-EDIT.md) for supported parameters,
+firmware and recovery.
+
 ### Preset MIDI Out
 
 `get_preset_midi_out` reads the working preset and returns raw slot fields in
 order. Sources 0–7 are footswitch groups and sources 8 and 9 are EXP 1 and EXP 2
 on the Quad Cortex Mini. In write requests, source -1 selects the preset-load
 group and slots are numbered from 0 to 11.
+
+`create_preset_midi_out` and `delete_preset_midi_out` use the active preset
+identity and revision from this read. Preview the change, then confirm
+using the returned plan hash. These tools change the working preset and
+leave saving to the caller. See the [MIDI Out guide](docs/PRESET-MIDI-OUT.md)
+for message formats, supported firmware and readback-only recovery.
 
 `set_preset_midi_out_value` takes the preset name, `preset_position`, source, slot, the five raw
 fields from the previous read as `expected`, and the new `value`. Set
