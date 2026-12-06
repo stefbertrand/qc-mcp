@@ -625,8 +625,12 @@ class QuadCortex:
             bp = self._read_preset_once(timeout_ms)
         return bp
 
+    def get_current_preset_with_wire(self, timeout_ms=6000):
+        """Return the preset and original correlated RecallPreset protobuf bytes."""
+        return self._read_preset_once(timeout_ms, include_wire=True)
+
     @_serialized
-    def _read_preset_once(self, timeout_ms):
+    def _read_preset_once(self, timeout_ms, include_wire=False):
         cls = P.message_class("RecallPreset")
         m = cls(action=P.ACTION["READ"])
         rid = None
@@ -645,6 +649,8 @@ class QuadCortex:
                         and len(obj.preset.chains) == 4 \
                         and (rid is None or int(getattr(obj, "request_id", 0) or 0) == rid):
                     self._pending.remove((cmd, obj, raw, pb))
+                    if include_wire:
+                        return obj.preset, pb
                     return obj.preset
         self._note_timeout()
         return None

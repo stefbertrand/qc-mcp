@@ -593,6 +593,47 @@ def get_current_preset() -> dict:
 
 
 @mcp.tool()
+def export_preset_for_edit(selectors: list[list[int]]) -> dict:
+    """Export the active clean user preset as a raw archive and editable JSON.
+
+    Each selector is [row, column, parameter index], all zero-based. Read-only.
+    """
+    from .preset_edit import export_preset_edit
+
+    try:
+        return export_preset_edit(_conn(), selectors)
+    except (QCError, backend.BridgeError, OSError, ValueError, TypeError) as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+def apply_preset_json_edit(
+    exported: dict, edited: dict, destination: dict, confirm: bool = False,
+    plan_hash: str = "", allow_working_edit: bool = False, resume: dict | None = None,
+) -> dict:
+    """Preview or apply a guarded parameter edit to the current working preset.
+
+    Default previews offline. Applying requires the exact destination, reviewed
+    plan hash and explicit working-edit permission. Never saves the preset.
+    Pass back an uncertain operation's resume token to verify it without resending.
+    """
+    from .preset_edit import apply_preset_edit, prepare_preset_edit
+
+    try:
+        if not confirm:
+            return {"status": "preview", "saved": False,
+                    "plan": prepare_preset_edit(exported, edited, destination)}
+        if not allow_working_edit or not plan_hash:
+            raise QCError("Explicit working-preset permission and the reviewed plan hash are required")
+        return apply_preset_edit(
+            _conn(), exported, edited, destination, expected_hash=plan_hash,
+            allow_working_edit=allow_working_edit, resume=resume,
+        )
+    except (QCError, backend.BridgeError, OSError, ValueError, TypeError, KeyError) as exc:
+        return {"error": str(exc), "saved": False}
+
+
+@mcp.tool()
 def get_preset_midi_out() -> dict:
     """Read Preset MIDI Out for the currently loaded preset. Read-only.
 
