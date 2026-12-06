@@ -673,8 +673,33 @@ def create_preset_midi_out(
     from .preset_midi_create import create_message
 
     try:
+        if not isinstance(message, dict):
+            raise ValueError("A PC or CC message object is required")
         return create_message(
             _conn(), source, slot, message, preset_identity, expected_revision,
+            confirm=confirm, plan_hash=plan_hash, resume=resume,
+        )
+    except (QCError, backend.BridgeError, OSError, TypeError, ValueError, KeyError) as exc:
+        return {"error": str(exc), "saved": False}
+
+
+@mcp.tool()
+def delete_preset_midi_out(
+    source: int, slot: int, preset_identity: dict, expected_revision: str,
+    confirm: bool = False, plan_hash: str = "", resume: dict | None = None,
+) -> dict:
+    """Preview or remove one known PC or fixed CC from the active working preset.
+
+    Source -1 is preset load, 0–7 are switches A–H and slot is 0–11.
+    Preview lists the previous raw message. Use confirm=True and the reviewed
+    hash to delete it. A corresponding first-slot legacy mirror must clear too.
+    This tool leaves the preset unsaved. Resume always reads without sending.
+    """
+    from .preset_midi_create import create_message
+
+    try:
+        return create_message(
+            _conn(), source, slot, None, preset_identity, expected_revision,
             confirm=confirm, plan_hash=plan_hash, resume=resume,
         )
     except (QCError, backend.BridgeError, OSError, TypeError, ValueError, KeyError) as exc:

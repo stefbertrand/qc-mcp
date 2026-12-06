@@ -48,6 +48,19 @@ footswitch creation, the matching legacy entry must also be empty. Readback
 accepts the exact legacy mirror when the firmware creates it. Other MIDI
 slots, audio, EXP assignments and opaque fields must all match the projection.
 
-Replacement, deletion, Bank Select, expression sources and CC toggles are
+Replacement, Bank Select, expression sources and CC toggles are
 outside this API. Preview and creation do not recall the preset or measure
 the physical MIDI received by an external device.
+
+## Delete one message
+
+`delete_preset_midi_out(source, slot, preset_identity, expected_revision,
+confirm=False, plan_hash="", resume=None)` uses the same preview and
+readback-only recovery. The preview shows the previous raw message. The tool
+accepts one PC with disabled bank selectors or one fixed CC with matching
+value fields and refuses opaque messages. It leaves holes in the group and
+preserves the other eleven slot indices. When deleting a first-slot switch
+message, an existing matching legacy mirror must also clear. A leftover
+mirror produces an uncertain result and never triggers a second write.
+
+The deletion workflow has been tested on a simulated transport.

@@ -166,6 +166,41 @@ class MidiCreationTests(unittest.TestCase):
             self.submit(preview, self.cc, resume=result["resume"])
         self.assertEqual(len(self.qc.calls), 1)
 
+    def test_delete_footswitch_pc_requires_cleared_mirror(self):
+        self.qc.mirror = True
+        preview = self.preview(4, 0, self.pc)
+        self.submit(preview, self.pc, confirm=True)
+        preview = self.preview(4, 0, None)
+        self.assertEqual(preview["plan"]["previous"]["param3"], 94)
+        self.assertEqual(self.submit(preview, None, confirm=True)["status"], "verified")
+        self.assertFalse(self.qc.frame.preset.midi_messages_general_v2[48].ListFields())
+        self.assertFalse(self.qc.frame.preset.midi_messages_general[4].ListFields())
+        self.assertEqual(self.qc.frame.preset.midi_messages_general_v2[51].type, 63)
+
+    def test_legacy_mirror_left_behind_is_uncertain(self):
+        self.qc.mirror = True
+        self.submit(self.preview(4, 0, self.pc), self.pc, confirm=True)
+        self.qc.mirror = False
+        preview = self.preview(4, 0, None)
+        pending = self.submit(preview, None, confirm=True)
+        self.assertEqual(pending["status"], "uncertain")
+        with self.assertRaisesRegex(QCError, "does not establish"):
+            self.submit(preview, None, resume=pending["resume"])
+
+    def test_delete_one_preset_load_slot_and_refuse_opaque(self):
+        self.submit(self.preview(-1, 0, self.cc), self.cc, confirm=True)
+        self.submit(self.preview(-1, 1, self.pc), self.pc, confirm=True)
+        identity, before = self.baseline()
+        with patch.object(server, "_conn", return_value=self.qc):
+            preview = server.delete_preset_midi_out(-1, 0, identity, before)
+            result = server.delete_preset_midi_out(
+                -1, 0, identity, before, confirm=True, plan_hash=preview["hash"])
+        self.assertEqual(result["status"], "verified")
+        self.assertFalse(self.qc.frame.preset.midi_messages[0].ListFields())
+        self.assertEqual(self.qc.frame.preset.midi_messages[1].param3, 94)
+        with self.assertRaisesRegex(QCError, "opaque"):
+            self.preview(4, 3, None)
+
 
 if __name__ == "__main__":
     unittest.main()
