@@ -312,6 +312,9 @@ See [Cortex Cloud](docs/CORTEX-CLOUD.md) for account permissions and examples.
 | `get_preset_midi_out` | read | preset-load, footswitch and expression MIDI Out slots |
 | `set_preset_midi_out_value` | write | edit and verify an existing slot value on 4.2 or Mini 4.1.1 |
 | `set_preset_midi_out` | write | create, replace or clear a 4.2 load, footswitch or EXP slot |
+| `get_wah_routing` | read | wah expression-bypass settings and raw Split Balance scene values |
+| `set_wah_stop` | **write** | assign EXP 1 Stop to an existing Cory Wong Wah on Quad Cortex Mini with CorOS 4.1.1 |
+| `set_split_balance_scenes` | **write** | assign an existing Balance splitter to scenes and route each scene to the main or parallel branch |
 | `get_io_settings` | read | hardware inputs/outputs, headphones, USB and 4.2 MIDI settings |
 | `get_midi_settings` / `set_midi_settings` | read / write | inspect and selectively change global MIDI IN, OUT, USB, clock and Thru on 4.2 |
 | `midi_guide` | offline | [DAW setup](docs/COROS-4.2.md#daw-integration), full 4.2 CC map, clock, preset MIDI Out and troubleshooting for QC and Mini |
@@ -401,6 +404,32 @@ session. The hardware tests changed and restored a footswitch CC, a CC
 Toggle, a preset-load CC and PC, and the maximum for both expression pedals.
 USB MIDI was observed for preset load, footswitch CC and CC Toggle, and
 EXP 1. Saving and reloading the test preset preserved all six assignments.
+
+### Wah Stop and Split Balance by scene
+
+On a Quad Cortex Mini running CorOS 4.1.1, `get_wah_routing` reads Cory Wong
+Wah bypass expression and the combined splitter's raw Balance values.
+`set_wah_stop` assigns EXP 1 Stop to an existing Cory Wong Wah that is
+stored bypassed in all eight scenes. Its Position
+assignment and range are preserved. The default switch delay is 300 ms.
+
+`set_split_balance_scenes` assigns Balance to scenes on an existing splitter
+in Balance mode with Stereo set to Normal. Supply eight branch names in A–H
+scene order. Branch A is the main lane (raw 0), and branch B is the parallel
+lane (raw 1). The tool confirms each scene before writing its value, returns
+to the original scene and verifies both the combined splitter and its legacy
+mirror against the expected preset.
+
+Both write tools require the current preset name, zero-based My Presets
+position, row and column, and `confirm=true`. The tools edit the working
+preset. Use `save_preset` separately once the routing is confirmed.
+
+For a two-wah setup, put the scene-controlled wah on branch A, the Stop wah
+on branch B and merge the branches before the comp. The lab example uses
+`["A","A","A","B","A","A","A","B"]`. In B FUNK the main-lane wah stays
+active, D/H use the Stop wah and E leaves the delay mix on EXP 1 without
+audible wah. The initial assignments were saved and read back on the Mini.
+All four scene behaviors were confirmed by playing the full lab copy.
 
 ## Example: build a preset from a prompt
 
