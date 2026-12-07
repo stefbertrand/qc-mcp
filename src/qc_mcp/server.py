@@ -518,6 +518,37 @@ def get_current_preset() -> dict:
 
 
 @mcp.tool()
+def get_wah_routing() -> dict:
+    """Read wah bypass expression and combined Splitter Balance scene values."""
+    from .wah_routing import describe
+
+    preset = _conn().get_current_preset()
+    return describe(preset) if preset is not None else {"error": "No current preset returned"}
+
+
+@mcp.tool()
+def set_wah_stop(preset_name: str, position: int, row: int, column: int,
+                 delay_ms: int = 300, confirm: bool = False) -> dict:
+    """WRITE: assign EXP 1 Stop to a Cory Wong Wah bypassed in all eight scenes."""
+    from .wah_routing import set_wah_stop as apply
+
+    if not confirm:
+        return {"error": "Stop changes require confirm=True"}
+    return apply(_conn(), preset_name, position, row, column, delay_ms)
+
+
+@mcp.tool()
+def set_split_balance_scenes(preset_name: str, position: int, row: int, column: int,
+                             branches: list[str], confirm: bool = False) -> dict:
+    """WRITE: route eight scenes to A or B on an existing Balance splitter."""
+    from .wah_routing import set_split_balance_scenes as apply
+
+    if not confirm:
+        return {"error": "Split changes require confirm=True"}
+    return apply(_conn(), preset_name, position, row, column, branches)
+
+
+@mcp.tool()
 def get_preset_midi_out() -> dict:
     """Read Preset MIDI Out for the currently loaded preset. Read-only.
 
