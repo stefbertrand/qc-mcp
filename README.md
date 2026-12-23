@@ -441,8 +441,8 @@ on branch B and merge the branches before the comp. The lab example uses
 active, D/H use the Stop wah and E leaves the delay mix on EXP 1 without
 audible wah. The initial assignments were saved and read back on the Mini.
 All four scene behaviors were confirmed by playing the full lab copy. These
-hardware checks used CorOS 4.1.1. On 4.2 the commands are covered by offline
-tests only.
+hardware checks used CorOS 4.1.1. On 4.2.0 a delay change and a scene route were
+written and read back on the Mini, without saving or listening.
 
 ## Example: build a preset from a prompt
 
