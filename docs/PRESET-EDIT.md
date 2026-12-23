@@ -37,8 +37,9 @@ On 4.2, turning a footswitch that sends CC Relative stores its last value in the
 preset. That changes the revision, so the edit is refused or stops. Reload the
 preset and export again.
 
-Fixed-parameter edits, followed by save and recall, were checked on a Quad
-Cortex Mini with CorOS 4.1.1. CorOS 4.2 has only been checked offline.
+On a Quad Cortex Mini with CorOS 4.1.1, a fixed value and an active-scene value
+were edited in one plan, and a fixed edit was saved and recalled. CorOS 4.2 has
+only been checked offline.
 
 The tools leave setlist navigation, saving and recall to the operator.
 Cross-slot copy, full archive restore to hardware, block placement, routing,
