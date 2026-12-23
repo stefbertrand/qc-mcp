@@ -9,6 +9,8 @@ The device names and emulated-gear references are Neural DSP's public device lis
 https://neuraldsp.com/device-list
 """
 from __future__ import annotations
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 import math
 import os
@@ -17,6 +19,7 @@ import xml.etree.ElementTree as ET
 from . import protocol
 
 _live = {}
+_pinned = ContextVar("catalog_generation", default=None)
 
 
 def _parse(xml_bytes):
@@ -74,7 +77,22 @@ def _bundled(current):
 
 
 def _catalog():
-    return _live.get(protocol.active_version()) or _bundled(protocol.supports("4.2"))
+    version = _pinned.get() or protocol.active_version()
+    return _live.get(version) or _bundled(protocol.supports("4.2", version))
+
+
+@contextmanager
+def for_generation(version):
+    """Read the catalog of one CorOS generation, whichever device is connected.
+
+    Model names and ranges change between releases, so a document exported on
+    4.1 must be checked against the 4.1 catalog. Affects this context only.
+    """
+    token = _pinned.set(version)
+    try:
+        yield
+    finally:
+        _pinned.reset(token)
 
 
 def require_model(model_hash):

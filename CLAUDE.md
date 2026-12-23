@@ -38,6 +38,9 @@ and on **Linux** in direct mode only (`docs/LINUX.md`).
     (`MIN_MIXER_DB` = -40, `MAX_MIXER_DB` = +12, calibrated against the app —
     only add a name once measured). Data attribution: neuraldsp.com/device-list.
   - `preset.py` — `describe(bp)` ⇄ `build(spec)` + `apply_spec` (spec ⇄ BinaryPreset).
+  - `preset_edit.py` — preset ⇄ JSON: export (`preset_archive.py` keeps the exact wire
+    bytes), offline diff (`preset_overlay.py`), then guarded writes checked against the
+    whole preset. Mini on 4.1.1/4.2 only. See `docs/PRESET-EDIT.md`.
   - `directory.py` — structure/search the on-device catalog (presets/IRs/captures).
     A file's slot is its **array position** (the `index` field is 0 in a whole
     read), so a setlist's 256 entries map straight to recall positions.

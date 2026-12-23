@@ -59,6 +59,8 @@ mcp = _Server("quad-cortex", instructions="""Controls a Neural DSP Quad Cortex
    name the substitute and the response or controls that make it a match.
    For an existing grid use move_block into empty cells to keep the block's
    scene values and bypass. Check routing again after a cross-row move.
+   To review a set of knob changes as a diff first, use export_preset_for_edit
+   then apply_preset_json_edit (offline preview, then confirm; never saves).
 4. Scenes A-H store per-block parameter and bypass values, including delays.
    Use set_block_bypass(scenes=[...]) and set_parameter_scenes. Supply device_hash
    with display-unit values; without it, pass wire values. Label scenes with
@@ -793,6 +795,54 @@ def set_split_balance_scenes(preset_name: str, position: int, row: int, column: 
         return apply(_conn(), preset_name, position, row, column, branches)
     except QCError as exc:
         return {"error": str(exc)}
+
+
+@mcp.tool()
+def export_preset_for_edit(selectors: list[list[int]]) -> dict:
+    """Export the active preset as a raw archive and editable JSON. Read-only.
+
+    Needs a saved preset in a user setlist, with no pending edits. Each selector
+    is [row, column, parameter index], all zero-based. Only float parameters
+    without an expression pedal can be exported. Keep the result unchanged, and
+    edit the values in a copy of its document for apply_preset_json_edit.
+    """
+    from .preset_edit import export_preset_edit
+
+    try:
+        return export_preset_edit(_conn(), selectors)
+    except (QCError, backend.BridgeError, OSError, ValueError, TypeError) as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+def apply_preset_json_edit(
+    exported: dict, edited: dict, destination: dict, confirm: bool = False,
+    plan_hash: str = "", allow_working_edit: bool = False, resume: dict | None = None,
+) -> dict:
+    """WRITE with confirm=True: apply JSON parameter edits to the working preset.
+
+    Pass the export_preset_for_edit result as exported, the changed document as
+    edited and exported["identity"] as destination. The default call is an
+    offline preview returning plan.diff and plan.hash. To apply, set confirm and
+    allow_working_edit and pass that hash as plan_hash. Scene values can only
+    change in the scene active at export. Every write is checked against the
+    whole preset. Never saves. Writes need a Quad Cortex Mini on 4.1.1 or 4.2.
+    Pass back an uncertain operation's resume token to verify it without resending.
+    """
+    from .preset_edit import apply_preset_edit, prepare_preset_edit
+
+    try:
+        if not confirm:
+            return {"status": "preview", "saved": False,
+                    "plan": prepare_preset_edit(exported, edited, destination)}
+        if not allow_working_edit or not plan_hash:
+            raise QCError("Explicit working-preset permission and the reviewed plan hash are required")
+        return apply_preset_edit(
+            _conn(), exported, edited, destination, expected_hash=plan_hash,
+            allow_working_edit=allow_working_edit, resume=resume,
+        )
+    except (QCError, backend.BridgeError, OSError, ValueError, TypeError, KeyError) as exc:
+        return {"error": str(exc), "saved": False}
 
 
 @mcp.tool()

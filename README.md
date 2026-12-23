@@ -309,6 +309,8 @@ See [Cortex Cloud](docs/CORTEX-CLOUD.md) for account permissions and examples.
 |------|------|-------------|
 | `get_current_preset` | read | full preset: blocks, positions, routing, params (display units) |
 | `list_connected_devices` | read | connected physical Quad Cortex units and their device IDs |
+| `export_preset_for_edit` | read | export a clean preset as a faithful Protobuf archive and editable JSON |
+| `apply_preset_json_edit` | preview / **write** | preview a JSON parameter diff offline, then apply it to the working preset with full readback |
 | `get_preset_midi_out` | read | preset-load, footswitch and expression MIDI Out slots |
 | `set_preset_midi_out_value` | write | edit and verify an existing slot value on 4.2 or Mini 4.1.1 |
 | `set_preset_midi_out` | write | create, replace or clear a 4.2 load, footswitch or EXP slot |
@@ -378,6 +380,14 @@ both writes read back as +9 dB. A wire Q value of `0.25` reads back as `1.082`.
 
 The Python API (`qc_mcp.transport.QuadCortex`, `qc_mcp.preset.PresetBuilder`) exposes
 lower‑level building blocks (splitters, per‑lane params, routing, etc.).
+
+### Preset archives and JSON edits
+
+Export with `export_preset_for_edit`, change the values in a copy of its
+`document`, then call `apply_preset_json_edit` for an offline preview. Applying
+requires the reviewed plan hash and explicit permission to edit the working
+preset. It never saves. See the [editing guide](docs/PRESET-EDIT.md) for
+supported parameters, firmware and recovery.
 
 ### Preset MIDI Out
 
