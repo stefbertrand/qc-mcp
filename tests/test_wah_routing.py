@@ -15,6 +15,8 @@ class WahRoutingTests(unittest.TestCase):
         P.set_version(self.firmware)
         self.preset = P.message_class("RecallPreset")().preset
         self.preset.name = "LAB"
+        self.preset.modified_version.append("4.0.0")
+        self.preset.oldest_compatible_version.append("4.0.0")
         self.qc = Mock(device_type="ATMA", firmware=self.firmware,
                        protocol_version_verified=True, _io_lock=threading.RLock())
         self.qc.next_request_id.return_value = 101
@@ -42,6 +44,9 @@ class WahRoutingTests(unittest.TestCase):
             block = self.preset.chains[1].models[0]
             block.bypass_expression[0].CopyFrom(update.models[0].bypass_expression[0])
             block.expression_bypass_info.extend(update.models[0].expression_bypass_info)
+            # The device restamps a preset last saved on an older CorOS.
+            self.preset.modified_version[:] = [self.firmware]
+            self.preset.oldest_compatible_version[:] = [self.firmware]
 
         self.qc.send.side_effect = send
         p = self.preset.chains[1].models[0].params[0].SerializeToString()

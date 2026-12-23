@@ -5,10 +5,10 @@ from threading import RLock
 import unittest
 from unittest.mock import patch
 
-from qc_mcp import protocol, server
+from qc_mcp import preset_edit, protocol, server
 from qc_mcp.preset_archive import decode_archive
 from qc_mcp.preset_edit import apply_preset_edit, export_preset_edit, prepare_preset_edit
-from qc_mcp.preset_overlay import parameter_at
+from qc_mcp.preset_overlay import parameter_at, without_version_stamps
 from qc_mcp.transport import QCError, QuadCortex
 import json
 
@@ -43,6 +43,7 @@ class SimulatedDevice:
         self.dirty = False
         self.calls = []
         self.failure = None
+        self.dirty_lag = 0
 
     def require_setlist_position(self):
         return dict(self.pointer)
@@ -54,6 +55,9 @@ class SimulatedDevice:
     def read_state(self, name, *, strict):
         assert strict
         cls = protocol.message_class(name, self.protocol_version)
+        if name == "PresetDirty" and self.dirty and self.dirty_lag:
+            self.dirty_lag -= 1
+            return cls(is_dirty=False)
         return cls(selected_scene=self.scene) if name == "Scene" else cls(is_dirty=self.dirty)
 
     def _write(self, row, column, index, value, scene):
@@ -65,6 +69,9 @@ class SimulatedDevice:
         for offset in range(len(values)) if scene is None else [scene]:
             values[offset].float_value = value
         self.dirty = True
+        for field in ("modified_version", "oldest_compatible_version"):
+            self.frame.preset.ClearField(field)
+            getattr(self.frame.preset, field).append(self.firmware)
         if self.failure == "after":
             raise OSError("confirmation unavailable")
         if self.failure == "off-target":
@@ -164,8 +171,19 @@ class DeviceEditTests(unittest.TestCase):
         result = self.apply()
         self.assertEqual(result["status"], "verified")
         self.assertFalse(result["saved"])
-        self.assertEqual(self.qc.frame.preset, expected)
+        self.assertEqual(without_version_stamps(self.qc.frame.preset), expected)
         self.assertEqual(self.qc.calls, [3, 0])
+
+    def test_dirty_flag_that_lags_the_readback_is_awaited(self):
+        self.qc.dirty_lag = 2
+        self.assertEqual(self.apply()["status"], "verified")
+        self.assertEqual(self.qc.calls, [3, 0])
+
+    def test_dirty_flag_that_never_rises_is_uncertain(self):
+        self.qc.dirty_lag = 10_000
+        with patch.object(preset_edit, "DIRTY_SETTLE_S", 0.2):
+            self.assertEqual(self.apply()["status"], "uncertain")
+        self.assertEqual(self.qc.calls, [3])
 
     def test_lost_confirmation_resumes_without_duplicate_send(self):
         self.qc.failure = "after"

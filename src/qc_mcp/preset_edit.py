@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 from . import catalog, protocol
 from .backend import BridgeError
@@ -76,8 +77,16 @@ def prepare_preset_edit(exported, edited, destination):
     return {**plan, "hash": revision(plan)}
 
 
+# The device raises PresetDirty shortly after the edit is already readable.
+DIRTY_SETTLE_S = 2.0
+
+
 def _observe(qc, plan, expected_revision, *, dirty):
+    deadline = time.monotonic() + DIRTY_SETTLE_S
     identity, preset, scene, modified, _ = _snapshot(qc)
+    while dirty and not modified and time.monotonic() < deadline:
+        time.sleep(0.1)
+        identity, preset, scene, modified, _ = _snapshot(qc)
     if (identity != plan["destination"] or scene != plan["scene"] or modified is not dirty
             or wire_revision(preset) != expected_revision):
         raise QCError("Active identity, revision, scene or dirty state differs from the checkpoint")

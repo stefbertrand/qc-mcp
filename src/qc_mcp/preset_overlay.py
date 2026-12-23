@@ -13,8 +13,19 @@ def revision(value):
                           .encode()).hexdigest()
 
 
+def without_version_stamps(preset):
+    """Copy a preset without the CorOS versions the device restamps on its first edit.
+    A preset saved on 4.1.1 reads back as 4.2.0 after any write on 4.2."""
+    copy = type(preset)()
+    copy.CopyFrom(preset)
+    copy.ClearField("modified_version")
+    copy.ClearField("oldest_compatible_version")
+    return copy
+
+
 def wire_revision(preset):
-    return hashlib.sha256(preset.SerializeToString(deterministic=True)).hexdigest()
+    return hashlib.sha256(without_version_stamps(preset)
+                          .SerializeToString(deterministic=True)).hexdigest()
 
 
 def _coordinate(items, key, index, dense_size):

@@ -1,5 +1,6 @@
 """Quad Cortex Mini commands for a scene-routed Cory Wong Wah."""
 from . import catalog, protocol as P
+from .preset_overlay import without_version_stamps
 from .transport import QCError
 
 
@@ -35,9 +36,9 @@ def _update(qc, row):
 
 
 def _settled(preset):
-    """Copy a preset without gain reduction meters, which move while audio plays."""
-    copy = type(preset)()
-    copy.CopyFrom(preset)
+    """Copy a preset without its version stamps and without gain reduction meters,
+    which move while audio plays."""
+    copy = without_version_stamps(preset)
     for chain in copy.chains:
         for model in chain.models:
             schema = (catalog.lookup(model.hash) or {}).get("params", ())
