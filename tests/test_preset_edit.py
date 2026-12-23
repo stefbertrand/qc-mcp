@@ -14,16 +14,16 @@ import json
 
 
 class SimulatedDevice:
-    protocol_version = "4.1"
     protocol_version_verified = True
     device_type = "ATMA"
-    firmware = "4.1.1"
 
-    def __init__(self):
+    def __init__(self, firmware="4.1.1", model_hash=5024):
+        self.firmware = firmware
+        self.protocol_version = protocol.generation(firmware)
         self._io_lock = RLock()
-        self.frame = protocol.message_class("RecallPreset", "4.1")()
+        self.frame = protocol.message_class("RecallPreset", self.protocol_version)()
         self.frame.preset.name = "Synthetic device edit"
-        model = self.frame.preset.chains.add(row=0).models.add(column=1, hash=5024)
+        model = self.frame.preset.chains.add(row=0).models.add(column=1, hash=model_hash)
         for row in range(1, 4):
             self.frame.preset.chains.add(row=row)
         scene = model.params.add(index=0, scene_mode=True)
@@ -53,7 +53,7 @@ class SimulatedDevice:
 
     def read_state(self, name, *, strict):
         assert strict
-        cls = protocol.message_class(name, "4.1")
+        cls = protocol.message_class(name, self.protocol_version)
         return cls(selected_scene=self.scene) if name == "Scene" else cls(is_dirty=self.dirty)
 
     def _write(self, row, column, index, value, scene):
@@ -80,12 +80,17 @@ class SimulatedDevice:
 
 class DeviceEditTests(unittest.TestCase):
     def setUp(self):
-        self.qc = SimulatedDevice()
+        self.addCleanup(protocol.set_version, protocol.active_version())
+        self.load(SimulatedDevice())
+
+    def load(self, qc):
+        self.qc = qc
+        protocol.set_version(qc.firmware)
         self.exported = export_preset_edit(self.qc, [[0, 1, 3], [0, 1, 0]])
         self.destination = self.exported["identity"]
         self.edited = deepcopy(self.exported["document"])
-        self.edited["parameters"][0]["value"] = 55
-        self.edited["parameters"][1]["value"] = 35
+        self.edited["parameters"][0]["value"] = self.edited["parameters"][0]["maximum"] * 0.55
+        self.edited["parameters"][1]["value"] = self.edited["parameters"][1]["maximum"] * 0.35
         self.plan = prepare_preset_edit(self.exported, self.edited, self.destination)
 
     def apply(self, **overrides):
@@ -113,6 +118,28 @@ class DeviceEditTests(unittest.TestCase):
             self.apply(expected_hash="wrong")
         self.qc.firmware = "4.1.2"
         with self.assertRaisesRegex(QCError, "4.1.1"):
+            self.apply()
+        self.assertEqual(self.qc.calls, [])
+
+    def test_mini_on_42_is_supported_and_other_units_are_refused(self):
+        self.load(SimulatedDevice("4.2.0"))
+        self.assertEqual(self.plan["generation"], "4.2")
+        for field, value in (("device_type", "QC"), ("protocol_version_verified", False),
+                             ("firmware", "4.3.0")):
+            with self.subTest(field=field), patch.object(self.qc, field, value), \
+                    self.assertRaisesRegex(QCError, "requires a verified"):
+                self.apply()
+        self.assertEqual(self.qc.calls, [])
+        self.assertEqual(self.apply()["status"], "verified")
+        self.assertEqual(self.qc.calls, [3, 0])
+
+    def test_export_from_an_older_generation_previews_but_does_not_apply(self):
+        # Model 50 was renamed in the 4.2 catalog.
+        self.load(SimulatedDevice(model_hash=50))
+        protocol.set_version("4.2.0")
+        self.assertEqual(prepare_preset_edit(self.exported, self.edited, self.destination), self.plan)
+        self.qc = SimulatedDevice("4.2.0", model_hash=50)
+        with self.assertRaisesRegex(QCError, "Export the preset again"):
             self.apply()
         self.assertEqual(self.qc.calls, [])
 

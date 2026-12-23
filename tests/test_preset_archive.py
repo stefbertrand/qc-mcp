@@ -37,7 +37,7 @@ def synthetic(generation):
 
 class PresetArchiveTests(unittest.TestCase):
     def test_roundtrip_is_byte_exact_for_both_schemas_and_formats(self):
-        for generation in ("4.0", "4.1"):
+        for generation in protocol.PROTOCOL_VERSIONS:
             for wire_format, sample in zip(("BinaryPreset", "RecallPreset"), synthetic(generation)):
                 with self.subTest(generation=generation, wire_format=wire_format):
                     exported = archive_preset(sample, generation=generation, wire_format=wire_format)

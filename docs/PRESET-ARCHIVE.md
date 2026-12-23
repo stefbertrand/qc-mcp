@@ -30,7 +30,7 @@ python -m qc_mcp.preset_archive import preset.json restored.pb \
 
 Set `EXPECTED_SHA256` to the recorded checksum and use the generation and
 format for the intended payload.
-Both generation 4.0 and 4.1 are supported. The command preserves unknown
+Generations 4.0, 4.1 and 4.2 are supported. The command preserves unknown
 protobuf fields and opaque MIDI bytes by retaining the original payload.
 It preserves the original message wrapper too.
 

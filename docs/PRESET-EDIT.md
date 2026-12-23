@@ -18,7 +18,8 @@ user data. Keep archives outside shared source control.
 3. With the same clean destination and scene still active, repeat the call with
    `confirm: true`, `allow_working_edit: true` and `plan_hash` set to the
    reviewed hash. Write access requires a verified Quad Cortex Mini on CorOS
-   4.1.1 and the 4.1 descriptor. Keep concurrent desktop, pedal and controller
+   4.1.1 or 4.2, on the same generation as the export. Export again after a
+   firmware update. Keep concurrent desktop, pedal and controller
    edits paused for the duration. The client lock serializes its own commands.
 4. Each parameter is sent individually. The tool compares the entire parsed
    preset against the expected protobuf revision after each write. This covers
@@ -31,6 +32,13 @@ that token as `resume`. The executor only advances when fresh readback proves
 the entire expected state after that operation. It skips that operation and
 starts with the next one. An unchanged or divergent revision stops the run.
 Inspect the working state before taking further action.
+
+On 4.2, turning a footswitch that sends CC Relative stores its last value in the
+preset. That changes the revision, so the edit is refused or stops. Reload the
+preset and export again.
+
+Fixed-parameter edits, followed by save and recall, were checked on a Quad
+Cortex Mini with CorOS 4.1.1. CorOS 4.2 has only been checked offline.
 
 The tools leave setlist navigation, saving and recall to the operator.
 Cross-slot copy, full archive restore to hardware, block placement, routing,

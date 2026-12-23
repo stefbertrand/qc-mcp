@@ -3,11 +3,22 @@ from __future__ import annotations
 
 import json
 
-from . import protocol
+from . import catalog, protocol
 from .backend import BridgeError
 from .preset_archive import archive_preset, decode_archive
 from .preset_overlay import editable, plan_edits, revision, wire_revision
 from .transport import QCError
+
+
+def _require_write_profile(qc, generation):
+    """Writes are limited to the Mini on CorOS 4.1.1 or 4.2, on the exported schema."""
+    version = protocol.parse_version(qc.firmware)
+    if (qc.device_type != "ATMA" or not qc.protocol_version_verified
+            or not (version == (4, 1, 1) or version[:2] == (4, 2))):
+        raise QCError("Applying JSON edits requires a verified Quad Cortex Mini on CorOS 4.1.1 or 4.2")
+    if generation != qc.protocol_version:
+        raise QCError(f"This export is from CorOS {generation} and the device runs "
+                      f"{qc.protocol_version}. Export the preset again.")
 
 
 def _snapshot(qc, *, wire=False):
@@ -56,7 +67,8 @@ def prepare_preset_edit(exported, edited, destination):
     preset = protocol.message_class("RecallPreset", envelope["generation"]).FromString(raw).preset
     if preset.name != destination["name"]:
         raise ValueError("The archive preset name differs from the destination identity")
-    overlay, _ = plan_edits(preset, exported["scene"], exported["document"], edited)
+    with catalog.for_generation(envelope["generation"]):
+        overlay, _ = plan_edits(preset, exported["scene"], exported["document"], edited)
     plan = {"destination": destination, "scene": exported["scene"],
             "generation": envelope["generation"], "source_sha256": envelope["sha256"],
             "baseline_revision": wire_revision(preset), "operations": overlay["operations"],
@@ -77,9 +89,7 @@ def apply_preset_edit(qc, exported, edited, destination, *, expected_hash,
     plan = prepare_preset_edit(exported, edited, destination)
     if not allow_working_edit or expected_hash != plan["hash"]:
         raise QCError("Explicit working-preset permission and the reviewed plan hash are required")
-    if (qc.device_type != "ATMA" or protocol.parse_version(qc.firmware) != (4, 1, 1)
-            or not qc.protocol_version_verified or qc.protocol_version != "4.1" or plan["generation"] != "4.1"):
-        raise QCError("Working-preset import requires verified ATMA / CorOS 4.1.1")
+    _require_write_profile(qc, plan["generation"])
     ops = plan["operations"]
     journal = []
     with qc._io_lock:

@@ -15,7 +15,7 @@ from google.protobuf.message import DecodeError
 from . import protocol
 
 FORMATS = ("BinaryPreset", "RecallPreset")
-GENERATIONS = ("4.0", "4.1")
+GENERATIONS = protocol.PROTOCOL_VERSIONS
 MAX_PAYLOAD = 8 * 1024 * 1024
 MAX_ARCHIVE = 4 * ((MAX_PAYLOAD + 2) // 3) + 1024
 ARCHIVE_KEYS = {"version", "format", "generation", "encoding", "sha256", "data"}
