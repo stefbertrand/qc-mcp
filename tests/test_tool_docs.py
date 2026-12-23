@@ -39,7 +39,8 @@ def test_write_tools_say_so():
               "set_lane_output_scenes", "set_splitter_balance", "level_scenes",
               "save_preset_as", "recall_preset", "assign_stomp", "unassign_stomp",
               "load_device_preset", "save_device_preset", "delete_device_preset",
-              "load_settings_preset", "set_io_port"]
+              "load_settings_preset", "set_io_port",
+              "set_wah_stop", "set_split_balance_scenes"]
     missing = [w for w in writes
                if "WRITE" not in (TOOLS[w].description or "").upper()]
     assert not missing, f"write tools not marked WRITE: {missing}"

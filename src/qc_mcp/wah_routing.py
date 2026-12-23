@@ -1,5 +1,5 @@
-"""CorOS 4.1.1 Mini commands for a scene-routed Cory Wong Wah."""
-from . import protocol as P
+"""Quad Cortex Mini commands for a scene-routed Cory Wong Wah."""
+from . import catalog, protocol as P
 from .transport import QCError
 
 
@@ -20,20 +20,37 @@ def _read(qc, name, position):
 
 
 def _check(qc, name, position, row, column):
-    if qc.device_type != "ATMA" or P.parse_version(qc.firmware) != (4, 1, 1):
-        raise QCError("Expected Quad Cortex Mini with CorOS 4.1.1")
+    firmware = P.parse_version(qc.firmware)
+    supported = firmware == (4, 1, 1) or (qc.protocol_version_verified and firmware[:2] == (4, 2))
+    if qc.device_type != "ATMA" or not supported:
+        raise QCError("Expected Quad Cortex Mini with CorOS 4.1.1 or a verified 4.2 connection")
     if not name or not (0 <= position <= 255 and 0 <= row <= 3 and 0 <= column <= 7):
         raise QCError("Expected a preset name, slot, row and column")
 
 
 def _update(qc, row):
-    msg = P.message_class("Grid", "4.1")(
+    msg = P.message_class("Grid")(
         action=P.ACTION["UPDATE"], request_id=qc.next_request_id())
     return msg, msg.preset.chains.add(row=row)
 
 
+def _settled(preset):
+    """Copy a preset without gain reduction meters, which move while audio plays."""
+    copy = type(preset)()
+    copy.CopyFrom(preset)
+    for chain in copy.chains:
+        for model in chain.models:
+            schema = (catalog.lookup(model.hash) or {}).get("params", ())
+            for param, info in zip(model.params, schema):
+                if info["type"] == "grMeter":
+                    param.ClearField("param_values")
+    return copy
+
+
 def _balance(preset, row, column):
     chain = preset.chains[row]
+    if not any(p.split >= 0 for p in chain.split_control_points):
+        raise QCError("The row has no active split")
     combined = [m for m in chain.combined_splitter if m.hash == 10004 and m.column == column]
     legacy = [m for m in chain.splitter if m.hash == 10002 and m.column == column]
     if (len(combined) != 1 or len(legacy) != 1 or len(combined[0].params) <= 2
@@ -101,7 +118,7 @@ def set_wah_stop(qc, name, position, row, column, delay_ms=300):
             block.bypass_expression.extend(target.bypass_expression)
             block.expression_bypass_info.extend(target.expression_bypass_info)
             qc.send("Grid", msg)
-        if _read(qc, name, position) != expected:
+        if _settled(_read(qc, name, position)) != _settled(expected):
             raise QCError("Stop readback differed from the expected grid; inspect before retrying")
         return {"changed": expected != before, "expression": 1, "mode": "stop", "delay_ms": delay_ms}
 
@@ -155,6 +172,6 @@ def set_split_balance_scenes(qc, name, position, row, column, branches):
             expected.default_scene = verified.default_scene
         else:
             expected.ClearField("default_scene")
-        if verified != expected:
+        if _settled(verified) != _settled(expected):
             raise QCError("Split readback differed from the expected grid; inspect before retrying")
         return {"changed": True, "branches": branches, "balance_raw": values}

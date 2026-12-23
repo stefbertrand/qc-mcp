@@ -750,33 +750,49 @@ def get_current_preset() -> dict:
 
 @mcp.tool()
 def get_wah_routing() -> dict:
-    """Read wah bypass expression and combined Splitter Balance scene values."""
+    """Read Cory Wong Wah bypass expression and raw Splitter Balance scene values
+    from the current preset (0 = branch A, 1 = branch B). Read-only."""
     from .wah_routing import describe
 
     preset = _conn().get_current_preset()
-    return describe(preset) if preset is not None else {"error": "No current preset returned"}
+    if preset is None:
+        return {"note": "no preset returned; device may be mid-load — retry."}
+    return describe(preset)
 
 
 @mcp.tool()
 def set_wah_stop(preset_name: str, position: int, row: int, column: int,
                  delay_ms: int = 300, confirm: bool = False) -> dict:
-    """WRITE: assign EXP 1 Stop to a Cory Wong Wah bypassed in all eight scenes."""
+    """WRITE: assign EXP 1 Stop to a Cory Wong Wah bypassed in all eight scenes.
+    Quad Cortex Mini on CorOS 4.1.1 or 4.2. position is the zero-based My Presets
+    slot of the loaded preset. delay_ms is 100 to 1000. Needs confirm=True.
+    Verifies by readback. Does not save the preset."""
     from .wah_routing import set_wah_stop as apply
 
     if not confirm:
         return {"error": "Stop changes require confirm=True"}
-    return apply(_conn(), preset_name, position, row, column, delay_ms)
+    try:
+        return apply(_conn(), preset_name, position, row, column, delay_ms)
+    except QCError as exc:
+        return {"error": str(exc)}
 
 
 @mcp.tool()
 def set_split_balance_scenes(preset_name: str, position: int, row: int, column: int,
                              branches: list[str], confirm: bool = False) -> dict:
-    """WRITE: route eight scenes to A or B on an existing Balance splitter."""
+    """WRITE: route eight scenes to A or B on an existing Balance splitter.
+    Quad Cortex Mini on CorOS 4.1.1 or 4.2. branches lists "A" (this lane) or "B"
+    (the parallel lane) for scenes A-H. Needs confirm=True. For one balance shared
+    by every scene use set_splitter_balance, which refuses a scene-assigned
+    splitter. Verifies by readback. Does not save the preset."""
     from .wah_routing import set_split_balance_scenes as apply
 
     if not confirm:
         return {"error": "Split changes require confirm=True"}
-    return apply(_conn(), preset_name, position, row, column, branches)
+    try:
+        return apply(_conn(), preset_name, position, row, column, branches)
+    except QCError as exc:
+        return {"error": str(exc)}
 
 
 @mcp.tool()
